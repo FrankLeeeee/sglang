@@ -1,5 +1,13 @@
 """SGLang public API."""
 
+import os as _os
+
+if _os.environ.get("SGLANG_LIVE_PATCH") == "1":
+    # Before anything else of the engine is imported: see sglang/_live_trace.py.
+    from sglang import _live_trace
+
+    _live_trace.install()
+
 import platform as _platform
 import sys as _sys
 

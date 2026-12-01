@@ -257,6 +257,7 @@ from sglang.srt.managers.schedule_policy import (
 )
 from sglang.srt.managers.scheduler_components import (  # noqa: F401  registers its RPCs
     forward_hot_reload,
+    live_patch,
 )
 from sglang.srt.managers.scheduler_components.batch_result_processor import (
     SchedulerBatchResultProcessor,
@@ -7271,6 +7272,7 @@ def run_scheduler_process(
     hit_exception = False
     try:
         scheduler = Scheduler(server_args, port_args)
+        live_patch.finish_startup(scheduler)
         get_foundry_adapter().log_init_summary()
 
         # Send initialization info back to the parent process

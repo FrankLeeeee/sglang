@@ -1961,6 +1961,10 @@ class Engine(EngineScoreMixin, EngineBase):
             self.collective_rpc("hot_reload_forward", path=path, sha256=sha256)
         )
 
+    def rpc_json(self, method: str, **kwargs) -> dict:
+        """A plugin RPC that answers with a JSON object (prototype helper)."""
+        return json.loads(self.collective_rpc(method, **kwargs))
+
     def restore_forward(self) -> dict:
         """Serve the model's original forward again (see ``hot_reload_forward``)."""
         return json.loads(self.collective_rpc("restore_forward"))

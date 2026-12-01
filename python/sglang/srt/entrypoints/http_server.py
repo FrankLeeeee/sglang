@@ -1102,6 +1102,40 @@ async def flush_cache(timeout: float = Query(0.0, ge=0.0)):
     )
 
 
+@app.post("/live_reload")
+async def live_reload(request: Request):
+    """Prototype: bring the running engine to the source that is on disk now, without a restart.
+
+    Two calls. ``{"phase": "prepare"}`` while the files are still what the engine runs; then the caller changes
+    the files; then ``{"phase": "apply", "env": {NAME: value | null}}``. A 409 means the change cannot be made
+    effective in the running engine (or the engine is not idle): restart it. See ``live_patch``.
+    """
+    from sglang.srt.managers.io_struct import RpcReqInput
+    from sglang.srt.managers.scheduler_components import live_patch
+
+    body = await request.json()
+    phase = body.get("phase")
+    manager = _global_state.tokenizer_manager
+    try:
+        if phase == "prepare":
+            result = await manager.collective_rpc(RpcReqInput(method="live_prepare"))
+            frontend = live_patch.frontend_prepare() if result.success else None
+        elif phase == "apply":
+            env = body.get("env") or {}
+            # The scheduler first: it is the one that can refuse.
+            result = await manager.collective_rpc(
+                RpcReqInput(method="live_apply", parameters={"env": orjson.dumps(env).decode()})
+            )
+            frontend = live_patch.frontend_apply(env) if result.success else None
+        else:
+            return ORJSONResponse({"ok": False, "error": "phase must be prepare or apply"}, status_code=400)
+    except Exception as exc:
+        return ORJSONResponse({"ok": False, "error": f"{type(exc).__name__}: {exc}"}, status_code=409)
+    if not result.success:
+        return ORJSONResponse({"ok": False, "error": result.message}, status_code=409)
+    return ORJSONResponse({"ok": True, "scheduler": orjson.loads(result.message), "frontend": frontend})
+
+
 @app.post("/add_external_corpus")
 async def add_external_corpus(request: Request):
     """Add an external corpus for ngram speculative decoding."""
